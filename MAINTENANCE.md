@@ -10,4 +10,4 @@
   - `frame/app/ui/update_flow.py` 保存当前可用更新并新增 `checking_changed`、`available_changed` 信号；自动检查发现新版只高亮入口，手动检查发现新版才打开说明弹窗；无更新清除入口状态，失败保留已有提示。
   - `frame/app/ui/update_prompt.py` 默认焦点改为“稍后”；确认后继续使用原有下载、SHA-256 校验和更新器流程。
   - `frame/app/ui/theme.py` 为标题栏更新入口增加浅色/深色主题下的高亮样式。
-- **验证范围与未覆盖项**：新增 `frame/tests/phase2/test_update_entry.py` 3 项，相关更新/工作区测试共 34 项通过；包含 1000px 与 560px 宽度下的离屏渲染检查，入口在窄窗保持可见。未连接真实更新源做实际下载替换，未重新打包或发布 EXE。
+- **验证范围与未覆盖项**：新增 `frame/tests/phase2/test_update_entry.py` 3 项，相关更新/工作区测试共 34 项通过；包含 1000px 与 560px 宽度下的离屏渲染检查，入口在窄窗保持可见。完整 phase2 套件在本地离屏环境出现既有备份/账户编辑用例挂起，未计入本次通过范围。**2026-12-29 发布 `0.2.2`**：按固定 `frame/build_exe.py` 构建，内部真实桌面 GUI 启动校验与 `--check` 通过；EXE `31,553,723` 字节（较上一版 `31,552,014` 增加 `1,709`），SHA-256 `ae0fd5b28e6d51d5238b4ecefd50e6d4d725a98ac86bf757e13ee1cb1f9f2a5f`；源码已推送 GitHub `main`（`fd5fe2d`）和标签 `v0.2.2`，经 ToolHub 范围发布，CNB 不可变与 latest 附件下载校验一致。未在真实安装目录执行自动替换测试。
