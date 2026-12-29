@@ -40,8 +40,9 @@ manifest_urls: list[str] = [manifest_url, manifest_url_fallback]
 manifest_urls_env_name = "ACCNARY_UPDATE_MANIFEST_URLS"
 _manifest_max_bytes = 1024 * 1024
 
-# 自动检查节流：24 小时最多一次；手动检查（manual=True）不受此限制。
-auto_check_interval = timedelta(hours=24)
+# 自动检查节流：25 分钟内最多一次；手动检查或 bypass_throttle=True 不受此限制。
+# 略短于 UI 侧 30 分钟复检节拍，避免启动检查与定时器时间差造成一次跳过。
+auto_check_interval = timedelta(minutes=25)
 _last_check_key = "update/last_check_at"
 
 
@@ -183,7 +184,12 @@ class UpdateChecker(QObject):
         self._check_generation = 0
         self._candidate_update: UpdateInfo | None = None
 
-    def check(self, local_version: str, manual: bool = False) -> None:
+    def check(
+        self,
+        local_version: str,
+        manual: bool = False,
+        bypass_throttle: bool = False,
+    ) -> None:
         self._check_generation += 1
         generation = self._check_generation
         self.local_version = local_version.strip()
@@ -193,7 +199,7 @@ class UpdateChecker(QObject):
         self._sources = self._build_sources()
         self._candidate_update = None
 
-        if not manual and not self._auto_check_due():
+        if not manual and not bypass_throttle and not self._auto_check_due():
             self.no_update.emit(manual)
             return
 

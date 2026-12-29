@@ -5,4 +5,4 @@
 # @Python    : 3.14.9
 # @Description: Accnary public application version.
 
-APP_VERSION = "0.2.2"
+APP_VERSION = "0.2.3"

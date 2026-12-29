@@ -27,6 +27,7 @@ from app.ui.update_prompt import ask_update
 from app.version import APP_VERSION
 
 startup_check_delay_ms = 2500
+auto_recheck_interval_ms = 30 * 60 * 1000
 
 
 class UpdateFlow(QObject):
@@ -68,13 +69,21 @@ class UpdateFlow(QObject):
         except (OSError, ValueError):
             pass
         if not skip_initial:
-            QTimer.singleShot(startup_check_delay_ms, self._check_if_enabled)
+            QTimer.singleShot(
+                startup_check_delay_ms,
+                lambda: self._check_if_enabled(bypass_throttle=True),
+            )
+        timer = QTimer(self)
+        timer.setInterval(auto_recheck_interval_ms)
+        timer.timeout.connect(lambda: self._check_if_enabled(bypass_throttle=False))
+        timer.start()
+        self._auto_timer = timer
 
-    def _check_if_enabled(self) -> None:
+    def _check_if_enabled(self, *, bypass_throttle: bool = False) -> None:
         if app_settings().value("update/auto_check", True, type=bool):
-            self.check(manual=False)
+            self.check(manual=False, bypass_throttle=bypass_throttle)
 
-    def check(self, manual: bool) -> None:
+    def check(self, manual: bool, bypass_throttle: bool = False) -> None:
         if not self.is_packaged():
             if manual:
                 QMessageBox.information(
@@ -98,7 +107,11 @@ class UpdateFlow(QObject):
         self.busy_changed.emit(True)
         if manual:
             self._show_check_progress()
-        checker.check(APP_VERSION, manual=manual)
+        checker.check(
+            APP_VERSION,
+            manual=manual,
+            bypass_throttle=bypass_throttle,
+        )
 
     def _show_check_progress(self) -> None:
         progress = QProgressDialog("正在检查更新…", None, 0, 0, self._window)

@@ -66,11 +66,11 @@ def test_manifest_limit_allows_exact_size_and_falls_back(
 
 
 @pytest.mark.parametrize("aware", [False, True])
-@pytest.mark.parametrize("age_hours, expected", [(1, False), (25, True), (-48, True)])
-def test_auto_check_handles_legacy_offset_and_future_times(qapp, aware, age_hours, expected):
+@pytest.mark.parametrize("age_minutes, expected", [(10, False), (30, True), (-48 * 60, True)])
+def test_auto_check_handles_legacy_offset_and_future_times(qapp, aware, age_minutes, expected):
     now = datetime.now(timezone(timedelta(hours=8))) if aware else datetime.now()
     settings = UpdateChecker._settings()
-    settings.setValue("update/last_check_at", (now - timedelta(hours=age_hours)).isoformat())
+    settings.setValue("update/last_check_at", (now - timedelta(minutes=age_minutes)).isoformat())
     checker = UpdateChecker()
     assert checker._auto_check_due() is expected
     checker.deleteLater()
