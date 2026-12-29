@@ -34,7 +34,6 @@ from PySide6.QtWidgets import (
 )
 
 from app.errors import AccnaryError, BadCredentialsError, VaultError, VaultFormatError
-from app.services import CatalogService
 from app.ui.settings import app_settings
 from app.ui.storage_task import run_storage_task
 
@@ -65,7 +64,11 @@ def load_recent_paths() -> list[str]:
 
 def remember_recent_path(path: str) -> None:
     settings = app_settings()
-    items = [p for p in settings.value(_RECENT_KEY, []) or [] if isinstance(p, str)]
+    raw = settings.value(_RECENT_KEY, [])
+    if isinstance(raw, str):
+        # QSettings/INI reads a single-entry list back as a plain string
+        raw = [raw]
+    items = [p for p in raw or [] if isinstance(p, str)]
     items = [path] + [p for p in items if p != path]
     settings.setValue(_RECENT_KEY, items[:_MAX_RECENT])
 
@@ -278,6 +281,10 @@ class UnlockDialog(QDialog):
         except ValueError as exc:
             self.error_label.setText(str(exc))
             return
+        # deferred import: the pykeepass/lxml stack is only needed when a vault
+        # is actually opened, keeping first-window startup light
+        from app.services import CatalogService
+
         try:
             self.catalog = run_storage_task(
                 self, "正在解锁密码库…", lambda: CatalogService.open(str(path), password)
@@ -319,6 +326,8 @@ class UnlockDialog(QDialog):
         if path.exists():
             self.error_label.setText("目标文件已存在，请换一个文件名。")
             return
+        from app.services import CatalogService
+
         try:
             self.catalog = run_storage_task(
                 self,

@@ -12,6 +12,5 @@ from app.models.labels import (  # noqa: F401
     LICENSE_MODE_LABELS,
     LOGIN_METHOD_LABELS,
     NAV_ALL,
-    NAV_RECENT,
     SERVICE_TYPE_LABELS,
 )

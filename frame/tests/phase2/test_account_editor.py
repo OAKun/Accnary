@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid as uuidlib
 
+import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QMessageBox, QPushButton
@@ -303,6 +304,35 @@ def test_license_dates_keep_explicit_labels_when_values_are_entered(catalog, qap
     assert labels["licensePurchaseDateLabel"].buddy() is editor.license_purchase_edit
     assert labels["licenseExpiryDateLabel"].text() == "有效期至"
     assert labels["licenseExpiryDateLabel"].buddy() is editor.license_expires_edit
+
+
+@pytest.mark.parametrize("confirm", [False, True])
+def test_shared_platform_edit_requires_confirmation(catalog, qapp, monkeypatch, confirm):
+    service = catalog.catalog.services[0]
+    account = service.accounts[0]
+    catalog.add_account(service, Account(username="fictional-shared-platform"))
+    catalog.save()
+    before = catalog.path.read_bytes()
+    editor = AccountEditor(catalog, service, account)
+    editor.urls_edit.setText("https://changed.example.invalid")
+    editor.alias_edit.setText("fictional-new-alias")
+    prompts = []
+
+    def answer(*args):
+        prompts.append(args[2])
+        return QMessageBox.StandardButton.Yes if confirm else QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "question", answer)
+    editor._on_accept()
+    assert len(prompts) == 1 and "2 个账户" in prompts[0]
+    if confirm:
+        reopened = CatalogService.open(catalog.path, TEST_PASSWORD)
+        assert reopened.catalog.services[0].urls == ["https://changed.example.invalid"]
+        assert reopened.catalog.services[0].accounts[0].alias == "fictional-new-alias"
+    else:
+        assert catalog.path.read_bytes() == before
+        assert account.alias != "fictional-new-alias"
+        assert editor.alias_edit.text() == "fictional-new-alias"
 
 
 def test_new_identity_dialog_collects_data(qapp):

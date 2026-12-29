@@ -42,8 +42,6 @@ _manifest_max_bytes = 1024 * 1024
 
 # 自动检查节流：24 小时最多一次；手动检查（manual=True）不受此限制。
 auto_check_interval = timedelta(hours=24)
-_qsettings_org = "OAKun"
-_qsettings_app = "Accnary"
 _last_check_key = "update/last_check_at"
 
 

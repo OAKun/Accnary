@@ -14,7 +14,7 @@ from pathlib import Path
 FRAME = Path(__file__).resolve().parents[2]
 SHOTS = FRAME / ".gui-shots"
 SHOTS.mkdir(exist_ok=True)
-PYTHONW = FRAME / ".venv" / "Scripts" / "pythonw.exe"
+PYTHONW = Path(sys.executable).with_name("pythonw.exe")
 LOG = SHOTS / "app-log.txt"
 SESSION = SHOTS / "session.json"
 

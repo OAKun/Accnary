@@ -138,6 +138,15 @@ QToolButton { background: transparent; border: none; border-radius: 6px; padding
 QToolButton:hover { background: @HOVER@; }
 QToolButton#lockButton { padding: 7px 12px; color: @MUTED@; }
 QToolButton#lockButton:hover { background: @HOVER@; color: @TEXT@; }
+QToolButton#updateButton { padding: 7px 10px; color: @MUTED@; }
+QToolButton#updateButton:hover { background: @HOVER@; color: @TEXT@; }
+QToolButton#updateButton:disabled { color: @MUTED@; background: transparent; }
+QToolButton#updateButton[updateAvailable="true"] {
+    background: @ACCENT_BG@; color: @ACCENT_TEXT@; padding: 7px 12px; font-weight: 600;
+}
+QToolButton#updateButton[updateAvailable="true"]:hover {
+    background: @ACCENT_HOVER@; color: @ACCENT_TEXT@;
+}
 QToolButton#moreMenuButton { padding: 7px; min-width: 22px; }
 QToolButton#navigationToggle, QToolButton#backToList { padding: 7px 10px; }
 QToolButton::menu-indicator { image: none; width: 0; }

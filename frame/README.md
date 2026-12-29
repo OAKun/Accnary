@@ -8,11 +8,11 @@ Windows 本地账号与密码管理器，Python + PySide6 Widgets + PyKeePass，
 ## 使用与开发
 
 ```powershell
-.\.venv\Scripts\python.exe main.py
-.\.venv\Scripts\python.exe -B -m pytest tests -p no:cacheprovider
+python main.py
+python -B -m pytest tests -p no:cacheprovider
 ```
 
-依赖继续以 `requirements-lock.txt` 为准，原有 `.venv` 使用本机 Python，没有新安装解释器。
+依赖继续以 `requirements-lock.txt` 为准，用 `pip install --require-hashes -r requirements-lock.txt` 装入本机全局 Python，不使用独立虚拟环境。
 根级测试 fixture 自动隔离 INI 设置，所有测试库均为虚构凭据。
 `ACCNARY_SETTINGS_DIR` 是进程级测试偏好目录覆盖；普通启动继续使用既定 APPDATA 路径。
 

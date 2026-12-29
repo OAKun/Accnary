@@ -20,8 +20,6 @@ from pathlib import Path
 
 from app.version import APP_VERSION
 
-VERSION_LABEL = f"{APP_VERSION} 首发版（未经独立第三方安全审计）"
-
 
 def self_check() -> int:
     print(f"Accnary {APP_VERSION} (stack check)")
@@ -67,9 +65,6 @@ def _build_app():
         app.installTranslator(translator)
 
     saved_theme = str(app_settings().value("theme", "light"))
-    settings = app_settings()
-    if settings.contains("hotkey_enabled"):
-        settings.remove("hotkey_enabled")
     theme.apply_theme(app, saved_theme)
     return app
 

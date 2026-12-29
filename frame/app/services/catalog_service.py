@@ -642,6 +642,8 @@ class CatalogService:
         return account
 
     def set_favorite(self, account_uuid: str, favorite: bool) -> None:
+        # no UI path toggles favorites (the entry was removed); kept for
+        # KDBX favorite-field compatibility and tests
         self._check_writable()
         located = self.catalog.find_account(account_uuid)
         if located is None:
@@ -658,8 +660,10 @@ class CatalogService:
     def mark_used_and_save(self, account_uuid: str) -> None:
         """Record a use (e.g. credential copied) and persist it immediately.
 
-        Raises whatever save() raises on conflict/format problems - callers
-        in the UI treat a failed recency write as non-fatal.
+        Not on any current UI path (copy updates memory only and persists on
+        exit); kept for tests and possible reuse. Raises whatever save()
+        raises on conflict/format problems - callers in the UI treat a
+        failed recency write as non-fatal.
         """
         self.touch_last_used(account_uuid)
         self.save()

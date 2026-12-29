@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 # @Author    : OAKun
 # @Created   : 2026-10-24 21:27
-# @Modified  : 2026-10-26 22:58
-# @Python    : 3.14.9
+# @Modified  : 2026-11-19 20:15
+# @Python    : 3.14.10
 # @Description: Accnary app / ui / account_editor
 """Tabbed add/edit account dialog using the existing transactional editor.
 
@@ -227,7 +227,9 @@ class AccountEditor(QDialog):
             self.service_type_combo.addItem(SERVICE_TYPE_LABELS[stype], stype.value)
 
         self.alias_edit = QLineEdit()
-        self.alias_edit.setPlaceholderText("如：主账号、工作号（可留空）")
+        self.alias_edit.setPlaceholderText("如：工作邮箱、校园邮箱、备用账号（可留空）")
+        self.alias_edit.setToolTip("账户列表优先显示这个名称，方便区分同平台的多个账号。")
+        form.addRow("账户称呼", self.alias_edit)
 
         self.username_edit = QLineEdit()
         self.username_edit.setPlaceholderText("QQ 号、微信号、邮箱或用户名")
@@ -247,7 +249,6 @@ class AccountEditor(QDialog):
         self.primary_method_combo = QComboBox()
         for mtype in LoginMethodType:
             self.primary_method_combo.addItem(LOGIN_METHOD_LABELS[mtype], mtype.value)
-        form.addRow("主要登录方式", self.primary_method_combo)
 
         self.email_edit = QLineEdit()
         self.email_edit.setPlaceholderText("注册邮箱（可留空）")
@@ -300,7 +301,7 @@ class AccountEditor(QDialog):
         extra_form.setContentsMargins(0, 10, 0, 12)
         extra_form.setSpacing(10)
         extra_form.addRow(SectionHeader("账户补充信息"))
-        extra_form.addRow("账户别名", self.alias_edit)
+        extra_form.addRow("主要登录方式", self.primary_method_combo)
         extra_form.addRow("注册邮箱", self.email_edit)
         extra_form.addRow("手机号", self.phone_edit)
         more_layout.addWidget(account_extra)
@@ -319,6 +320,27 @@ class AccountEditor(QDialog):
                 page_layout.addWidget(group)
             page_layout.addStretch(1)
             self._add_form_tab(page, title)
+
+        advanced_row = QHBoxLayout()
+        advanced_row.setSpacing(8)
+        self.advanced_button = QToolButton()
+        self.advanced_button.setObjectName("moreOptions")
+        self.advanced_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.advanced_button.setText("更多资料  ▾")
+        self.advanced_button.setAccessibleName("展开更多账户资料")
+        self.advanced_button.setCheckable(True)
+        self.advanced_button.setToolTip("填写联系方式、平台资料、登录绑定、许可证和自定义字段")
+        self.advanced_button.toggled.connect(self._toggle_advanced)
+        advanced_row.addWidget(self.advanced_button)
+        self.advanced_hint = QLabel("联系方式、平台资料、绑定、许可证、自定义字段")
+        self.advanced_hint.setProperty("muted", True)
+        self.advanced_hint.setWordWrap(True)
+        self.advanced_hint.setMinimumWidth(320)
+        advanced_row.addWidget(self.advanced_hint, 2)
+        advanced_row.addStretch(1)
+        heading_layout.addLayout(advanced_row)
+        self.tabs.currentChanged.connect(self._show_advanced_tab)
+        self.tabs.tabBar().hide()
 
         # ---- buttons -------------------------------------------------------
         self.error_label = QLabel("")
@@ -342,10 +364,10 @@ class AccountEditor(QDialog):
         footer_layout.addWidget(buttons)
         outer.addWidget(footer)
         for before, after in zip(
-            (self.service_combo, self.username_edit, self.password_input.edit,
-             self.url_edit, self.primary_method_combo),
-            (self.username_edit, self.password_input.edit, self.url_edit,
-             self.primary_method_combo, self.notes_edit),
+            (self.service_combo, self.purpose_combo, self.alias_edit,
+             self.username_edit, self.password_input.edit, self.url_edit),
+            (self.purpose_combo, self.alias_edit, self.username_edit,
+             self.password_input.edit, self.url_edit, self.notes_edit),
         ):
             QWidget.setTabOrder(before, after)
 
@@ -359,6 +381,24 @@ class AccountEditor(QDialog):
             if idx >= 0:
                 self.service_type_combo.setCurrentIndex(idx)
         self._initial_form_digest = self._form_digest()
+
+    def _toggle_advanced(self, expanded: bool) -> None:
+        self.tabs.tabBar().setVisible(expanded)
+        self.advanced_button.setText(
+            "收起更多资料  ▴" if expanded else "更多资料  ▾"
+        )
+        self.advanced_button.setAccessibleName(
+            "收起更多账户资料" if expanded else "展开更多账户资料"
+        )
+        self.advanced_hint.setVisible(not expanded)
+        if expanded and self.tabs.currentIndex() == 0:
+            self.tabs.setCurrentIndex(1)
+        elif not expanded:
+            self.tabs.setCurrentIndex(0)
+
+    def _show_advanced_tab(self, index: int) -> None:
+        if index > 0:
+            self.advanced_button.setChecked(True)
 
     def _add_form_tab(self, page: QWidget, title: str) -> None:
         page.setObjectName("editorBody")
@@ -422,6 +462,11 @@ class AccountEditor(QDialog):
         self.urls_edit = QLineEdit()
         self.urls_edit.setPlaceholderText("关联网址，逗号分隔：https://a.com, https://b.com")
         form.addRow("平台网址", self.urls_edit)
+        if self.is_edit and len(self._service.accounts) > 1:
+            hint = QLabel(f"此处资料由该平台的 {len(self._service.accounts)} 个账户共同使用。")
+            hint.setProperty("muted", True)
+            hint.setWordWrap(True)
+            form.addRow(hint)
         layout.addLayout(form)
         return box
 
@@ -891,6 +936,25 @@ class AccountEditor(QDialog):
         except AccnaryError as exc:
             self.error_label.setText(str(exc))
             return
+
+        if self.is_edit and len(self._service.accounts) > 1:
+            changed = [
+                label for key, label in (
+                    ("type", "平台类型"), ("category", "原平台分类"),
+                    ("tags", "标签"), ("aliases", "平台别名"), ("urls", "平台网址"),
+                )
+                if getattr(service, key) != getattr(self._service, key)
+            ]
+            if changed:
+                answer = QMessageBox.question(
+                    self, "确认修改共享平台资料",
+                    f"将修改「{service.name}」的{'、'.join(changed)}，"
+                    f"影响该平台的 {len(self._service.accounts)} 个账户。是否保存？",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                if answer != QMessageBox.StandardButton.Yes or self._catalog.is_locked:
+                    return
 
         try:
             with self._catalog.mutation():

@@ -63,5 +63,3 @@ LICENSE_MODE_LABELS: dict[LicenseMode, str] = {
 }
 
 NAV_ALL = "全部账户"
-NAV_FAVORITES = "收藏"
-NAV_RECENT = "最近使用"

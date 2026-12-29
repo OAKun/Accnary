@@ -19,6 +19,7 @@ lock); copying a credential records 最近使用 and persists it.
 from __future__ import annotations
 
 import ctypes
+import ctypes.wintypes as wintypes
 import html
 import sys
 import time
@@ -70,6 +71,7 @@ from app.security.clipboard import clear_owned_clipboard
 from app.ui.account_editor import AccountEditor
 from app.ui.account_list import AccountDelegate, category_icon, pair_role, public_summary, summary_role
 from app.ui.backup_dialog import BackupDialog
+from app.ui.category_dialog import CategoryDialog
 from app.ui.detail_panel import DetailPanel
 from app.ui.labels import NAV_ALL
 from app.ui.master_password_dialog import MasterPasswordDialog
@@ -107,8 +109,6 @@ class SessionLockFilter(QAbstractNativeEventFilter):
         self._hwnd = hwnd
         self._registered = False
         try:
-            import ctypes
-
             result = ctypes.windll.wtsapi32.WTSRegisterSessionNotification(
                 hwnd, 0  # NOTIFY_FOR_THIS_SESSION
             )
@@ -121,7 +121,6 @@ class SessionLockFilter(QAbstractNativeEventFilter):
             return False, 0
         try:
             if bytes(event_type) == b"windows_generic_MSG":
-                import ctypes.wintypes as wintypes
 
                 msg = wintypes.MSG.from_address(int(message))
                 if ((msg.message == WM_WTSSESSION_CHANGE and msg.wParam == WTS_SESSION_LOCK)
@@ -181,6 +180,8 @@ class MainWindow(QMainWindow):
         self._close_after_storage = False
         self._shortcuts = []
         self._locked_vault_path: str | None = None
+        self._update_checking = False
+        self._update_busy = False
         self.update_flow = UpdateFlow(self)
 
         self._nav_open = False
@@ -244,6 +245,14 @@ class MainWindow(QMainWindow):
         self.lock_button.clicked.connect(self.lock_and_unlock)
         header.addWidget(self.lock_button)
 
+        self.update_button = QToolButton()
+        self.update_button.setObjectName("updateButton")
+        self.update_button.setText("检查更新")
+        self.update_button.setToolTip("检查 Accnary 是否有新版本")
+        self.update_button.setAccessibleName("检查更新")
+        self.update_button.clicked.connect(self._on_update_clicked)
+        header.addWidget(self.update_button)
+
         self.more_button = QToolButton()
         self.more_button.setObjectName("moreMenuButton")
         self.more_button.setToolTip("更多操作")
@@ -253,17 +262,20 @@ class MainWindow(QMainWindow):
         self.recycle_action.triggered.connect(self._open_recycle_bin)
         self.backup_action = self.more_menu.addAction("备份与恢复")
         self.backup_action.triggered.connect(self._open_backups)
+        self.category_action = self.more_menu.addAction("批量调整分类")
+        self.category_action.triggered.connect(self._open_categories)
         self.more_menu.addSeparator()
         self.update_action = self.more_menu.addAction("检查更新")
-        self.update_action.triggered.connect(
-            lambda: self.update_flow.check(manual=True)
-        )
-        self.update_flow.busy_changed.connect(self.update_action.setDisabled)
+        self.update_action.triggered.connect(self._on_update_clicked)
         self.settings_action = self.more_menu.addAction("设置")
         self.settings_action.triggered.connect(self._open_settings)
         self.more_button.setMenu(self.more_menu)
         self.more_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         header.addWidget(self.more_button)
+        self.update_flow.busy_changed.connect(self._on_update_busy_changed)
+        self.update_flow.checking_changed.connect(self._on_update_checking_changed)
+        self.update_flow.available_changed.connect(self._refresh_update_entry)
+        self._refresh_update_entry()
 
         self._shortcuts.extend((
             _add_shortcut(self, "Ctrl+F", self._focus_search),
@@ -272,6 +284,49 @@ class MainWindow(QMainWindow):
             _add_shortcut(self, "Ctrl+L", self.lock_and_unlock),
             _add_shortcut(self, "Esc", lambda: self.search_edit.clear()),
         ))
+
+    def _on_update_busy_changed(self, busy: bool) -> None:
+        self._update_busy = bool(busy)
+        self._refresh_update_entry()
+
+    def _on_update_checking_changed(self, checking: bool) -> None:
+        self._update_checking = bool(checking)
+        self._refresh_update_entry()
+
+    def _refresh_update_entry(self, *_args) -> None:
+        available = self.update_flow.available_update is not None
+        if self._update_checking:
+            text = "检查中…"
+            tooltip = "正在检查 Accnary 是否有新版本"
+            enabled = False
+        elif self._update_busy:
+            text = "下载中…"
+            tooltip = "正在下载 Accnary 新版本"
+            enabled = False
+        elif available:
+            text = "发现新版本"
+            tooltip = "发现 Accnary 新版本，点击查看更新内容"
+            enabled = True
+        else:
+            text = "检查更新"
+            tooltip = "检查 Accnary 是否有新版本"
+            enabled = True
+        self.update_button.setText(text)
+        self.update_button.setToolTip(tooltip)
+        self.update_button.setAccessibleName(text)
+        self.update_button.setEnabled(enabled)
+        self.update_action.setText(text)
+        self.update_action.setDisabled(not enabled)
+        self.update_button.setProperty("updateAvailable", available)
+        self.update_button.style().unpolish(self.update_button)
+        self.update_button.style().polish(self.update_button)
+        self.update_button.update()
+
+    def _on_update_clicked(self) -> None:
+        if self.update_flow.available_update is not None:
+            self.update_flow.open_update_dialog()
+            return
+        self.update_flow.check(manual=True)
 
     def _open_settings(self) -> None:
         dialog = SettingsDialog(self)
@@ -1078,6 +1133,14 @@ class MainWindow(QMainWindow):
             self._back_to_list()
         self.recycle_notice.show()
         self._after_data_change(fallback_row=deleted_row)
+
+    def _open_categories(self) -> None:
+        if self.catalog.is_locked:
+            return
+        dialog = CategoryDialog(self.catalog, self._filtered_accounts(), self)
+        if dialog.exec() == QDialog.DialogCode.Accepted and not self.catalog.is_locked:
+            self._after_data_change()
+        dialog.deleteLater()
 
     def _open_recycle_bin(self) -> None:
         self.recycle_notice.hide()

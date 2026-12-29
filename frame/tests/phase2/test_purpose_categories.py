@@ -26,6 +26,8 @@ from .conftest import TEST_PASSWORD
     (ServiceType.DEV_PLATFORM, "", "开发与云服务"),
     (ServiceType.SERVER, "", "设备与服务器"),
     (ServiceType.WEBSITE, "", "未分类"),
+    (ServiceType.WEBSITE, "校园服务", "校园与教育"),
+    (ServiceType.WEBSITE, "教育平台", "校园与教育"),
     (ServiceType.DESKTOP_APP, "", "未分类"),
     (ServiceType.RESEARCH_PLATFORM, "unknown-legacy-category", "未分类"),
 ])
@@ -116,11 +118,17 @@ def test_new_account_saves_explicit_purpose_via_existing_custom_field(catalog, q
     editor = AccountEditor(catalog)
     editor.service_combo.setCurrentText("Purpose New Platform")
     editor.username_edit.setText("fictional-new-purpose")
-    editor.purpose_combo.setCurrentIndex(editor.purpose_combo.findData("社交与通讯"))
+    category = "校园与教育"
+    editor.purpose_combo.setCurrentIndex(editor.purpose_combo.findData(category))
     editor._on_accept()
     reopened = CatalogService.open(catalog.path, TEST_PASSWORD)
     service = reopened.catalog.find_service("Purpose New Platform")
-    assert main_category(service, service.accounts[0]) == "社交与通讯"
+    assert main_category(service, service.accounts[0]) == category
+    window = MainWindow(reopened)
+    nav_items = [window.nav_list.item(row) for row in range(window.nav_list.count())]
+    window.nav_list.setCurrentItem(next(item for item in nav_items if item.text() == category))
+    assert window.account_list.count() == 1
+    window.close()
 
 
 def test_duplicate_purpose_field_is_rejected_without_overwriting_old_value(catalog, qapp):

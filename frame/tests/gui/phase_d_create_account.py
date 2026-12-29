@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -117,7 +118,7 @@ def main() -> None:
     sys_path = str(FRAME)
     check = subprocess.run(
         [
-            str(FRAME / ".venv" / "Scripts" / "python.exe"), "-c",
+            sys.executable, "-c",
             "import sys; sys.path.insert(0, r'%s');\n"
             "from app.services import CatalogService\n"
             "kp = CatalogService.open(r'%s', 'GuiTest-Master-123')\n"

@@ -7,6 +7,6 @@ chcp 65001 >nul
 setlocal
 set "PYTHONUTF8=1"
 cd /d "%~dp0"
-"%~dp0.venv\Scripts\python.exe" build_exe.py
+python build_exe.py
 echo.
 pause

@@ -1,0 +1,6 @@
+# 运行依赖和 dev 测试依赖声明见 frame/pyproject.toml。
+# 锁定清单包含 Windows x64 / CPython 3.14 的运行依赖及 pytest 测试依赖。
+# 在本目录运行 python -m pip install --require-hashes -r requirements.txt 按哈希安装。
+-r frame/requirements-lock.txt
+
+# frame/build_exe.py 另需 PyInstaller 和 Pillow，Windows GUI 冒烟测试另需 pywinauto。

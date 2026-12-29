@@ -30,7 +30,7 @@ def test_compact_header_and_more_menu_keep_utilities_reachable(catalog, qapp, mo
     assert window.findChild(QStatusBar) is None
     assert window.new_button.defaultAction() is window.new_action
     assert [action.text() for action in window.more_menu.actions() if not action.isSeparator()] == [
-        "回收站", "备份与恢复", "检查更新", "设置"]
+        "回收站", "备份与恢复", "批量调整分类", "检查更新", "设置"]
     window.backup_action.trigger()
     window.recycle_action.trigger()
     assert called == ["backup", "recycle"]

@@ -17,18 +17,18 @@ GitHub 源码仓库不附加 EXE。CNB 的 `accnary-vX.Y.Z` 不可变版本 Rele
 
 ## 2. 发布前检查与构建
 
-1. 确认当前 Accnary 源码树没有不相关改动；检查待提交文件，确保没有密码库、备份、密钥、令牌、`.venv`、构建产物或真实凭据。测试只使用隔离的虚构 KDBX。
+1. 确认当前 Accnary 源码树没有不相关改动；检查待提交文件，确保没有密码库、备份、密钥、令牌、构建产物或真实凭据。测试只使用隔离的虚构 KDBX。
 2. 更新 `frame/app/version.py` 和 `release/RELEASE_NOTES.md`，运行完整回归测试：
 
    ```powershell
    Set-Location 'D:\Code\Python\Tools\Software\Accnary\frame'
-   .\.venv\Scripts\python.exe -B -m pytest tests -p no:cacheprovider
+   python -B -m pytest tests -p no:cacheprovider
    ```
 
 3. 使用项目固定构建流程，不运行临时 PyInstaller 命令：
 
    ```powershell
-   .\.venv\Scripts\python.exe build_exe.py
+   python build_exe.py
    ```
 
    构建脚本会使用 `Accnary.spec`，验证打包 EXE 并更新 `release/Accnary.exe` 与 `release/Accnary.exe.sha256`，然后清理 `frame/build`、`frame/dist` 和本次生成的缓存。若 Accnary 正在运行，脚本会安全停止构建；必须由用户正常关闭后重试，不得强制结束进程。

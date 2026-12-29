@@ -340,13 +340,6 @@ class DetailPanel(QWidget):
         label.setWordWrap(True)
         return label
 
-    @staticmethod
-    def _divider() -> QWidget:
-        line = QWidget()
-        line.setProperty("divider", True)
-        line.setFixedHeight(1)
-        return line
-
     def _clear(self) -> None:
         self._header_layout = None
         self._header_actions = None

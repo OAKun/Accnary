@@ -7,9 +7,9 @@
 """Accnary Windows build script - the documented, fixed release path.
 
 Usage:
-  .venv/Scripts/python build_exe.py                 Build, verify, and promote.
-  .venv/Scripts/python build_exe.py --validate-only Build and keep in dist/.
-  .venv/Scripts/python build_exe.py --promote       Promote a validated dist/ build.
+  python build_exe.py                 Build, verify, and promote.
+  python build_exe.py --validate-only Build and keep in dist/.
+  python build_exe.py --promote       Promote a validated dist/ build.
 
 Steps (Caday/Finance family convention):
 1. convert assets/app-icon.png -> assets/app-icon.ico (PyInstaller needs ico)
@@ -331,7 +331,7 @@ def cleanup(*, keep_dist: bool = False) -> None:
         if path.is_dir():
             shutil.rmtree(path, ignore_errors=True)
     for cache in FRAME.rglob("__pycache__"):
-        if ".venv" not in cache.parts and "tools" not in cache.parts:
+        if "tools" not in cache.parts:
             shutil.rmtree(cache, ignore_errors=True)
     cache = FRAME / ".pytest_cache"
     if cache.is_dir():

@@ -9,7 +9,7 @@ Layout: SINGLE-FILE EXE (user decision). The payload extracts itself to a
 temp dir on each launch and cleans up on exit - no user data is ever placed
 there; the vault lives wherever the user saved it.
 
-Build with:  .venv/Scripts/python build_exe.py
+Build with:  python build_exe.py
 """
 
 import os
@@ -41,9 +41,8 @@ _qt_excludes = [
 ]
 
 # Qt standard-button Chinese translation (loaded via QLibraryInfo at runtime)
-_pyside_translations = os.path.join(
-    project_root, ".venv", "Lib", "site-packages", "PySide6", "translations"
-)
+import PySide6
+_pyside_translations = os.path.join(os.path.dirname(PySide6.__file__), "translations")
 _keepass_template = os.path.join(
     os.path.dirname(pykeepass.__file__), "blank_database.kdbx"
 )
@@ -80,9 +79,56 @@ a = Analysis(
         "pip_audit",
         "pywinauto",
         "PIL",
+        # Other projects' packages installed in the shared global Python:
+        # none of these are reachable from the entry point, but hooks pull
+        # some of them in when they exist in site-packages. Keep them out.
+        "numpy", "pandas", "scipy", "numba", "matplotlib", "netCDF4",
+        "xarray", "dask", "distributed", "h5py", "pyproj", "pyarrow",
+        "IPython", "jedi", "parso", "cartopy", "metpy", "torch", "cupy",
+        "jax", "sklearn", "fsspec", "partd", "sparse", "flox", "h5netcdf",
+        "fastparquet", "astroid", "babel", "elftools", "html5lib",
+        "soupsieve", "bs4", "tqdm", "pooch", "Cython",
+        "yaml", "cryptography", "OpenSSL", "rich", "prompt_toolkit",
+        "traitlets", "pint", "shapely", "zarr", "cftime",
     ],
     noarchive=False,
 )
+
+# The PySide6 hook ships payloads this Widgets-only Windows app never loads.
+# Filter the TOCs before EXE() and re-verify with build_exe.py's gui smoke
+# plus a real "check update" HTTPS run after each change.
+_QT_BIN_DROP = (
+    "opengl32sw",                  # software GL rasterizer; QtQuick already excluded
+    "plugins/tls/qopensslbackend",  # OpenSSL TLS backend; Windows uses Schannel
+    "plugins/tls/qcertonlybackend",
+    "libcrypto-",                  # only referenced by the OpenSSL TLS backend
+    "libssl-",
+    "plugins/iconengines",         # qsvgicon; no QIcon(file) use, icons drawn in QPainter
+    "Qt6Svg",                      # pulled back in by the svg icon engine
+    "plugins/generic",             # qtuiotouchplugin
+    "plugins/imageformats",        # PNG support is built into QtGui; no other formats used
+    "plugins/platforms/qdirect2d",  # qwindows is the only runtime platform
+    "plugins/platforms/qminimal",
+    "plugins/platforms/qoffscreen",
+    # The PySide6 package hook collects every Qt6 DLL found in the installed
+    # distribution regardless of module excludes; drop the ones this
+    # Widgets-only app never loads (verified via --check, gui smoke, and a
+    # real HTTPS update check after each change).
+    "Qt6Quick", "Qt6Qml", "Qt6Pdf", "Qt6OpenGL", "Qt6VirtualKeyboard",
+    "Qt6Designer", "plugins/qmltooling", "virtualkeyboard",
+)
+a.binaries = [
+    entry for entry in a.binaries
+    if not any(pattern in entry[0].replace("\\", "/") for pattern in _QT_BIN_DROP)
+]
+# Runtime loads exactly two Qt translations (main.py) and no QML modules;
+# drop the other .qm files and the QML module tree.
+a.datas = [
+    entry for entry in a.datas
+    if ("/translations/" not in entry[0].replace("\\", "/")
+        or entry[0].endswith(("qt_zh_CN.qm", "qtbase_zh_CN.qm")))
+    and "/qml/" not in entry[0].replace("\\", "/")
+]
 
 pyz = PYZ(a.pure)
 

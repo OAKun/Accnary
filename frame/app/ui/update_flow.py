@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # @Author    : OAKun
 # @Created   : 2026-10-27 11:12
-# @Modified  : 2026-10-27 11:15
+# @Modified  : 2026-11-08 22:00
 # @Python    : 3.14.9
 # @Description: Accnary startup and manual ToolHub update checks with confirmed installation.
 
@@ -23,6 +23,7 @@ from app.services.update_installer import (
 )
 from app.services.update_service import UpdateChecker, UpdateDownloader, UpdateInfo
 from app.ui.settings import app_settings
+from app.ui.update_prompt import ask_update
 from app.version import APP_VERSION
 
 startup_check_delay_ms = 2500
@@ -30,6 +31,8 @@ startup_check_delay_ms = 2500
 
 class UpdateFlow(QObject):
     busy_changed = Signal(bool)
+    checking_changed = Signal(bool)
+    available_changed = Signal(bool)
 
     def __init__(self, window: QWidget) -> None:
         super().__init__(window)
@@ -42,6 +45,12 @@ class UpdateFlow(QObject):
         self._target_path: Path | None = None
         self._updater_process: subprocess.Popen[bytes] | None = None
         self._pending_update: UpdateInfo | None = None
+        self._manual_check = False
+        self._available_update: UpdateInfo | None = None
+
+    @property
+    def available_update(self) -> UpdateInfo | None:
+        return self._available_update
 
     @staticmethod
     def is_packaged() -> bool:
@@ -71,7 +80,7 @@ class UpdateFlow(QObject):
                 QMessageBox.information(
                     self._window,
                     "检查更新",
-                    "当前为源码运行，检查更新仅在已发布的 Accnary.exe 中可用。",
+                    "检查更新仅在 Accnary 打包版中可用。",
                 )
             return
         if self.busy:
@@ -79,11 +88,13 @@ class UpdateFlow(QObject):
                 QMessageBox.information(self._window, "检查更新", "更新检查正在进行，请稍候。")
             return
 
+        self._manual_check = bool(manual)
         checker = UpdateChecker(self)
         self._checker = checker
         checker.update_available.connect(self._on_update_available)
         checker.no_update.connect(self._on_no_update)
         checker.check_failed_with_message.connect(self._on_check_failed)
+        self.checking_changed.emit(True)
         self.busy_changed.emit(True)
         if manual:
             self._show_check_progress()
@@ -108,42 +119,48 @@ class UpdateFlow(QObject):
         if self._checker is not None:
             self._checker.deleteLater()
             self._checker = None
+        self.checking_changed.emit(False)
         self.busy_changed.emit(False)
 
     def _on_update_available(self, info: UpdateInfo) -> None:
         self._finish_check()
-        self._pending_update = info
-        self._show_update_prompt_when_ready()
+        self._available_update = info
+        self._pending_update = None
+        self.available_changed.emit(True)
+        if self._manual_check:
+            self.open_update_dialog()
 
-    def _show_update_prompt_when_ready(self) -> None:
-        info = self._pending_update
+    def open_update_dialog(self) -> None:
+        info = self._available_update
         if info is None:
             return
         app = QApplication.instance()
-        if app is None or not self._window.isVisible():
+        if app is None:
             return
         if app.activeModalWidget() is not None or getattr(self._window, "_storage_busy", False):
-            QTimer.singleShot(500, self._show_update_prompt_when_ready)
+            QTimer.singleShot(500, self.open_update_dialog)
             return
 
-        self._pending_update = None
-        notes = info.notes.strip()
-        if len(notes) > 1800:
-            notes = notes[:1800].rstrip() + "…"
-        notes_text = f"\n\n更新说明：\n{notes}" if notes else ""
-        answer = QMessageBox.question(
-            self._window,
-            "发现 Accnary 更新",
+        heading = (
             f"当前版本 v{APP_VERSION}，发现 v{info.remote_version}。"
-            f"{notes_text}\n\n现在下载并更新程序？密码库文件不会被更新。",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
+            "\n\n现在下载并更新程序？密码库文件不会被更新。"
         )
-        if answer == QMessageBox.StandardButton.Yes:
+        accepted = ask_update(
+            self._window,
+            title="发现 Accnary 更新",
+            heading=heading,
+            notes=info.notes,
+            accept_text="下载并更新",
+            reject_text="稍后",
+            default_accept=False,
+        )
+        if accepted:
             self._download_and_install(info)
 
     def _on_no_update(self, manual: bool) -> None:
         self._finish_check()
+        self._available_update = None
+        self.available_changed.emit(False)
         if manual:
             QMessageBox.information(
                 self._window, "检查更新", f"当前已是最新版本 v{APP_VERSION}。"
@@ -167,7 +184,7 @@ class UpdateFlow(QObject):
             QDesktopServices.openUrl(QUrl(info.download_url))
             return
 
-        progress = QProgressDialog("正在下载新版 Accnary.exe…", "取消", 0, 0, self._window)
+        progress = QProgressDialog("正在下载 Accnary 新版本…", "取消", 0, 0, self._window)
         progress.setWindowTitle("下载并安装更新")
         progress.setWindowModality(Qt.WindowModality.WindowModal)
         progress.setMinimumDuration(0)
@@ -203,7 +220,7 @@ class UpdateFlow(QObject):
         if progress is None:
             return
         progress.setLabelText(
-            f"正在下载新版 Accnary.exe… 已下载 {received / 1024 / 1024:.1f} MB"
+            f"正在下载 Accnary 新版本… 已下载 {received / 1024 / 1024:.1f} MB"
         )
         if total > 0:
             progress.setRange(0, 1000)
